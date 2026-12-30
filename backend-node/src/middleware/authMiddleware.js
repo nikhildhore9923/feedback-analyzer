@@ -2,8 +2,8 @@ const jwt = require('jsonwebtoken');
 const { getJwtSecret } = require('../config/jwtConfig');
 
 function authMiddleware(req, res, next) {
-    // 1. Skip auth for login, signup, and cron routes
-    if (req.path === '/login' || req.path === '/signup' || req.path === '/cron/daily-alerts') {
+    // 1. Skip auth for login, signup, health, and cron routes
+    if (req.path === '/login' || req.path === '/signup' || req.path === '/health' || req.path === '/cron/daily-alerts') {
         return next();
     }
 

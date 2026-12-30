@@ -5,6 +5,19 @@ const db = require('../db/connection');
 
 const { getJwtSecret } = require('../config/jwtConfig');
 
+const DB_UNAVAILABLE_CODES = new Set([
+    'ENOTFOUND',
+    'ECONNREFUSED',
+    'ETIMEDOUT',
+    'EHOSTUNREACH',
+    'PROTOCOL_CONNECTION_LOST',
+    'ER_ACCESS_DENIED_ERROR'
+]);
+
+function isDbUnavailable(error) {
+    return error && DB_UNAVAILABLE_CODES.has(error.code);
+}
+
 // SIGNUP ROUTE
 async function signup(req, res) {
     const { email, password } = req.body;
@@ -47,6 +60,9 @@ async function signup(req, res) {
         });
     } catch (error) {
         console.error('Signup error:', error);
+        if (isDbUnavailable(error)) {
+            return res.status(503).json({ success: false, message: 'Database is temporarily unavailable. Please try again shortly.' });
+        }
         return res.status(500).json({ success: false, message: 'Internal server error' });
     }
 }
@@ -86,6 +102,9 @@ async function login(req, res) {
         });
     } catch (error) {
         console.error('Login error:', error);
+        if (isDbUnavailable(error)) {
+            return res.status(503).json({ success: false, message: 'Database is temporarily unavailable. Please try again shortly.' });
+        }
         return res.status(500).json({ success: false, message: 'Internal server error' });
     }
 }

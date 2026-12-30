@@ -14,14 +14,39 @@ app.use(cors({
 }));
 app.use(express.json());
 
+const initDB = require('./src/db/init');
+const { initializeCronJobs } = require('./src/cronJobs');
+
+let dbInitPromise = null;
+function ensureDB() {
+    if (!dbInitPromise) {
+        dbInitPromise = initDB().then((ok) => {
+            if (!ok) {
+                dbInitPromise = null;
+            }
+            return ok;
+        }).catch((err) => {
+            dbInitPromise = null;
+            console.error('[DB] Cold-start init error:', err.message);
+            return false;
+        });
+    }
+    return dbInitPromise;
+}
+
 const authMiddleware = require('./src/middleware/authMiddleware');
-app.use('/api', authMiddleware, apiRoutes);
+app.use('/api', async (req, res, next) => {
+    if (process.env.VERCEL && (req.path === '/login' || req.path === '/signup' || req.path === '/health')) {
+        await ensureDB();
+    }
+    next();
+}, authMiddleware, apiRoutes);
 
 // Health check endpoint
 const db = require('./src/db/connection');
 app.get('/health', async (req, res) => {
     try {
-        // Ping the database to keep the Aiven free-tier connection alive
+        // Ping the database to verify connectivity
         await db.query('SELECT 1');
         res.json({ status: 'Node API is running', database: 'connected' });
     } catch (err) {
@@ -29,9 +54,6 @@ app.get('/health', async (req, res) => {
         res.status(500).json({ status: 'Node API is running', database: 'disconnected', error: err.message });
     }
 });
-
-const initDB = require('./src/db/init');
-const { initializeCronJobs } = require('./src/cronJobs');
 
 // Centralized error handling middleware
 app.use(errorHandler);
@@ -48,9 +70,6 @@ if (!process.env.VERCEL) {
     }).catch(err => {
         console.error("Failed to start server due to DB initialization failure:", err);
     });
-} else {
-    // For Vercel Serverless, initialize DB asynchronously on cold start
-    initDB().catch(console.error);
 }
 
 // Export the Express API for Vercel serverless
